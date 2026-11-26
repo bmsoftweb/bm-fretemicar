@@ -130,8 +130,8 @@ export async function lancar(c: CTe, xml: Uint8Array, cfg: ConfigBMsoft, transpo
     if (financeiro)
       await apiExec(
         'INSERT INTO DpPPrincipal (ID_Empresa, ID_Fornecedor, ID_NF, ID_Banco, Seq, Seq_Tot, Doc_Serie, Doc_Num, ' +
-          'Valor, Data_Geracao, Vencimento, Status, boleto_recebido, Link_Tp, Link_ID, Obs1) VALUES (:Emp, :For, :ID, :Banco, ' +
-          `1, 1, :Serie, :Num, :Valor, ${sqlData(hoje)}, ${sqlData(somarDias(hoje, DIAS_VENCIMENTO))}, 'A', 'N', 'CO', :ID, :Obs)`,
+          'Seu_Numero, Valor, Data_Geracao, Vencimento, Status, boleto_recebido, Link_Tp, Link_ID, Obs1) VALUES (:Emp, :For, :ID, ' +
+          `:Banco, 1, 1, :Serie, :Num, :Num, :Valor, ${sqlData(hoje)}, ${sqlData(somarDias(hoje, DIAS_VENCIMENTO))}, 'A', 'N', 'CO', :ID, :Obs)`,
         { Emp: cfg.empresaId, For: idFor, ID: id, Banco: cfg.bancoId, Serie: c.serie, Num: String(c.numero), Valor: c.vTPrest, Obs: obs.trim().slice(0, 40) },
       );
 
