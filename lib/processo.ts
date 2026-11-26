@@ -201,15 +201,15 @@ export async function lerSefaz(empresaId: number, segundos = 40): Promise<Resumo
 
 /**
  * Lança o XML guardado (erro, transportadora pendente, não lançado); `transportadora` = dados confirmados na tela;
- * `financeiro` = gera também a conta a pagar
+ * `financeiro` = gera também a conta a pagar, com `obs` na 1ª linha de observação (DpPPrincipal.Obs1)
  */
-export async function relancar(id: number, empresaId: number, transportadora?: PessoaXml, financeiro = false): Promise<Resultado & { emit?: PessoaXml }> {
+export async function relancar(id: number, empresaId: number, transportadora?: PessoaXml, financeiro = false, obs = ''): Promise<Resultado & { emit?: PessoaXml }> {
   const [rows]: any = await db.execute('SELECT xml FROM cte_recebidos WHERE id = ? AND empresa_id = ?', [id, empresaId]);
   if (!rows[0]) throw new ErroAcesso(404, 'Registro não encontrado.');
   const xml: Buffer = rows[0].xml;
   const c = parseCTe(xml);
   if (!c) throw new ErroAcesso(400, 'O XML guardado não é um CT-e.');
-  const r = await lancarSeguro(c, xml, await configDa(empresaId), transportadora, financeiro);
+  const r = await lancarSeguro(c, xml, await configDa(empresaId), transportadora, financeiro, obs);
   await db.execute('UPDATE cte_recebidos SET situacao = ?, entrada_id = ?, mensagem = ? WHERE id = ?', [r.situacao, r.entradaId || null, r.mensagem.slice(0, 250), id]);
   // Pendente: a tela abre a confirmação com os dados do XML
   return r.situacao === 'P' ? { ...r, emit: c.emit } : r;

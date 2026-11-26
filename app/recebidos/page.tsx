@@ -70,7 +70,15 @@ export default function RecebidosPage() {
   const [lendo, setLendo] = useState('');
   const [lancando, setLancando] = useState<number | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; tom: 'erro' | 'alerta' | 'sucesso' } | null>(null);
-  const [transp, setTransp] = useState<{ id: number; p: Pessoa } | null>(null);
+  const [transp, setTransp] = useState<{ id: number; p: Pessoa; obs: string } | null>(null);
+  // Observação da conta a pagar (DpPPrincipal.Obs1), pedida para cada CT-e com Financeiro na hora de lançar.
+  // `fim` devolve o texto (ou null = Cancelar) para quem chamou pedirObs
+  const [obs, setObs] = useState<{ l: Recebido; texto: string; posicao: string; fim: (t: string | null) => void } | null>(null);
+  const pedirObs = (l: Recebido, posicao = '') => new Promise<string | null>((fim) => setObs({ l, texto: '', posicao, fim }));
+  const fecharObs = (t: string | null) => {
+    obs?.fim(t);
+    setObs(null);
+  };
   const [bmapiOn, setBmapiOn] = useState<boolean | null>(null); // null = ainda não checou
   const [capturaAuto, setCapturaAuto] = useState<string | null>(null);
   // Por CT-e pendente: Lançar = grava a entrada (EntradasM...), padrão marcado; Financeiro = gera também a conta a
@@ -154,19 +162,21 @@ export default function RecebidosPage() {
     }
   };
 
-  const lancar = async (id: number, transportadora?: Pessoa) => {
-    const r = await pedir(`/api/recebidos/${id}/lancar`, 'POST', { transportadora, financeiro: marca(id).financeiro });
+  const lancar = async (id: number, obs: string, transportadora?: Pessoa) => {
+    const r = await pedir(`/api/recebidos/${id}/lancar`, 'POST', { transportadora, financeiro: marca(id).financeiro, obs });
     await carregar();
-    if (r.situacao === 'P') setTransp({ id, p: r.emit });
+    if (r.situacao === 'P') setTransp({ id, p: r.emit, obs });
     else if (r.situacao === 'L') setAviso({ texto: `Lançado: entrada ${r.entradaId}.`, tom: 'sucesso' });
     else setAviso({ texto: `${SITUACOES[r.situacao]?.nome}: ${r.mensagem}`, tom: r.situacao === 'E' ? 'erro' : 'alerta' });
   };
 
   const relancar = async (l: Recebido) => {
     if (l.situacao === 'L') return setAviso({ texto: 'Este CT-e já foi lançado.', tom: 'alerta' });
+    const o = marca(l.id).financeiro ? await pedirObs(l) : '';
+    if (o === null) return;
     setLancando(l.id);
     try {
-      await lancar(l.id);
+      await lancar(l.id, o);
     } catch (e: any) {
       setAviso({ texto: e.message, tom: 'erro' });
     } finally {
@@ -209,20 +219,28 @@ export default function RecebidosPage() {
     }
   };
 
-  // Um por vez (cada lançamento são várias chamadas à BMapi); transportadora nova fica pendente, para confirmar na linha
+  // Um por vez (cada lançamento são várias chamadas à BMapi); transportadora nova fica pendente, para confirmar na linha.
+  // Com Financeiro, pede a observação de cada um antes; Cancelar nela para os que faltam (os já lançados ficam)
   const lancarMarcados = async () => {
     setConfirmarLote(false);
     const lista = aLancar;
     const conta: Record<string, number> = {};
+    let parou = 0;
     try {
       for (const [i, l] of lista.entries()) {
+        const o = marca(l.id).financeiro ? await pedirObs(l, `${i + 1} de ${lista.length}`) : '';
+        if (o === null) {
+          parou = lista.length - i;
+          break;
+        }
         setLendo(`Lançando ${i + 1} de ${lista.length}…`);
-        const r = await pedir(`/api/recebidos/${l.id}/lancar`, 'POST', { financeiro: marca(l.id).financeiro }).catch((e: any) => ({ situacao: 'E', mensagem: e.message }));
+        const r = await pedir(`/api/recebidos/${l.id}/lancar`, 'POST', { financeiro: marca(l.id).financeiro, obs: o }).catch((e: any) => ({ situacao: 'E', mensagem: e.message }));
         conta[r.situacao] = (conta[r.situacao] || 0) + 1;
       }
       const resumo = Object.entries(conta).map(([k, n]) => `${n} ${SITUACOES[k]?.nome.toLowerCase() ?? k}`).join(', ');
       const pendente = conta.P ? '\nTransportadora não cadastrada: use o botão Lançar da linha para confirmar os dados.' : '';
-      setAviso({ texto: `${resumo}.${pendente}`, tom: conta.E ? 'erro' : conta.P || conta.I || conta.D ? 'alerta' : 'sucesso' });
+      const cancelado = parou ? `${resumo ? '\n' : ''}Cancelado: ${parou} CT-e não lançado(s).` : '';
+      setAviso({ texto: `${resumo}${resumo ? '.' : ''}${pendente}${cancelado}`, tom: conta.E ? 'erro' : conta.P || conta.I || conta.D || parou ? 'alerta' : 'sucesso' });
     } finally {
       setLendo('');
       await carregar();
@@ -235,7 +253,7 @@ export default function RecebidosPage() {
     if (!p.nome) throw new Error('Informe o nome.');
     if (!/^\d{7}$/.test(p.cmun)) throw new Error('O código do município (IBGE) tem 7 dígitos.');
     setTransp(null);
-    await lancar(transp.id, p);
+    await lancar(transp.id, transp.obs, p);
   };
 
   return (
@@ -383,6 +401,32 @@ export default function RecebidosPage() {
           onConfirmar={lancarMarcados}
           onCancelar={() => setConfirmarLote(false)}
         />
+      )}
+
+      {obs && (
+        <ConfirmDialog
+          titulo={`Observação da conta a pagar${obs.posicao ? ` (${obs.posicao})` : ''}`}
+          mensagem={`CT-e ${obs.l.numero}, ${obs.l.emitente}, R$ ${formatNumber(obs.l.valor)}. Vai na 1ª linha de observação da conta a pagar.`}
+          confirmar="Lançar"
+          tom="normal"
+          onConfirmar={() => fecharObs(obs.texto)}
+          onCancelar={() => fecharObs(null)}
+        >
+          <Campo rotulo="Observação">
+            <input
+              autoFocus
+              maxLength={40}
+              value={obs.texto}
+              onChange={(e) => setObs({ ...obs, texto: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') fecharObs(obs.texto);
+                else if (e.key === 'Escape') fecharObs(null);
+              }}
+              onFocus={(e) => e.target.select()}
+              className={INPUT_CLASS}
+            />
+          </Campo>
+        </ConfirmDialog>
       )}
 
       {transp && (

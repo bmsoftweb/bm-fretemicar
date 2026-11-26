@@ -73,9 +73,10 @@ async function desfazer(id: number) {
 
 /**
  * Lança o CT-e. Transportadora fora do cadastro: sem `transportadora` (dados confirmados pelo usuário) devolve 'P';
- * com ela, cadastra em Pessoas e lança. Sem `financeiro`, não gera a conta a pagar (DpPPrincipal).
+ * com ela, cadastra em Pessoas e lança. Sem `financeiro`, não gera a conta a pagar (DpPPrincipal); com ele, `obs`
+ * (digitada na tela) vai na 1ª linha de observação da conta (Obs1, 40 caracteres).
  */
-export async function lancar(c: CTe, xml: Uint8Array, cfg: ConfigBMsoft, transportadora?: PessoaXml, financeiro = false): Promise<Resultado> {
+export async function lancar(c: CTe, xml: Uint8Array, cfg: ConfigBMsoft, transportadora?: PessoaXml, financeiro = false, obs = ''): Promise<Resultado> {
   if (c.tpAmb !== '1') return r('E', 'CT-e de homologação');
   if (c.cstat !== '100') return r('E', `CT-e sem autorização de uso (cStat ${c.cstat})`);
 
@@ -129,9 +130,9 @@ export async function lancar(c: CTe, xml: Uint8Array, cfg: ConfigBMsoft, transpo
     if (financeiro)
       await apiExec(
         'INSERT INTO DpPPrincipal (ID_Empresa, ID_Fornecedor, ID_NF, ID_Banco, Seq, Seq_Tot, Doc_Serie, Doc_Num, ' +
-          'Valor, Data_Geracao, Vencimento, Status, boleto_recebido, Link_Tp, Link_ID) VALUES (:Emp, :For, :ID, :Banco, ' +
-          `1, 1, :Serie, :Num, :Valor, ${sqlData(hoje)}, ${sqlData(somarDias(hoje, DIAS_VENCIMENTO))}, 'A', 'N', 'CO', :ID)`,
-        { Emp: cfg.empresaId, For: idFor, ID: id, Banco: cfg.bancoId, Serie: c.serie, Num: String(c.numero).padStart(9, '0'), Valor: c.vTPrest },
+          'Valor, Data_Geracao, Vencimento, Status, boleto_recebido, Link_Tp, Link_ID, Obs1) VALUES (:Emp, :For, :ID, :Banco, ' +
+          `1, 1, :Serie, :Num, :Valor, ${sqlData(hoje)}, ${sqlData(somarDias(hoje, DIAS_VENCIMENTO))}, 'A', 'N', 'CO', :ID, :Obs)`,
+        { Emp: cfg.empresaId, For: idFor, ID: id, Banco: cfg.bancoId, Serie: c.serie, Num: String(c.numero), Valor: c.vTPrest, Obs: obs.trim().slice(0, 40) },
       );
 
     // XML_Lista: a tela de importação do BMsoft passa a ver o CT-e como já lançado

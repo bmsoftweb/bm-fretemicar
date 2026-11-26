@@ -2,6 +2,12 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.20 — 2026-11-26
+
+- Lançar CT-e com Financeiro: abre um diálogo para cada CT-e pedir a observação, gravada na 1ª linha de observação
+  da conta a pagar (`DpPPrincipal.Obs1`, 40 caracteres). No "Lançar marcados", um por vez; Cancelar para os que faltam.
+- Conta a pagar: nº do documento (`Doc_Num`) igual ao número do CT-e, sem os zeros à esquerda.
+
 ## 0.1.19 — 2026-11-19
 
 - CT-e recebidos: "Marcar todos" no cabeçalho da coluna Lançar (como em Vencimentos), para os pendentes que a busca
