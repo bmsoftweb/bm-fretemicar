@@ -56,6 +56,11 @@ async function cnpjDaEmpresa(empresaId: number): Promise<string> {
 }
 /** CT-e de outro tomador (a empresa só aparece como remetente, destinatário...) nem é guardado */
 const tomadorOutro = (tomaCnpj: string, cnpjEmpresa: string) => !!cnpjEmpresa && tomaCnpj !== cnpjEmpresa;
+/**
+ * CT-e em que aparece a EBAZARCOMBR LTDA (em qualquer parte: remetente, destinatário...) nem é guardado (pedido do
+ * cliente). Compara só letras e dígitos, para pegar também "EBAZAR.COM.BR LTDA"
+ */
+const doEbazar = (xml: Uint8Array) => Buffer.from(xml).toString('latin1').toUpperCase().replace(/[^A-Z0-9]/g, '').includes('EBAZARCOMBRLTDA');
 
 /** Lê e-mails (se ligado em Configuração; padrão desligado) e SEFAZ, dividindo o tempo entre os dois */
 export async function buscarCTe(empresaId: number, segundos = 40): Promise<ResumoLeitura> {
@@ -87,7 +92,7 @@ export async function lerEmails(empresaId: number, segundos = 40): Promise<Resum
           res.mensagens++;
           for (const a of anexos) {
             const c = parseCTe(a.dados);
-            if (!c || tomadorOutro(c.tomaCnpj, cnpjEmpresa)) continue;
+            if (!c || tomadorOutro(c.tomaCnpj, cnpjEmpresa) || doEbazar(a.dados)) continue;
             res.ctes++;
             await db.execute(
               'INSERT INTO cte_recebidos (empresa_id, conta_id, recebido_em, data_emissao, remetente, assunto, arquivo, chave, emitente, valor, ' +
@@ -178,7 +183,7 @@ export async function lerSefaz(empresaId: number, segundos = 40): Promise<Resumo
           break lotes;
         }
         const c = parseCTe(xml);
-        if (!c || tomadorOutro(c.tomaCnpj, cnpjEmpresa)) continue;
+        if (!c || tomadorOutro(c.tomaCnpj, cnpjEmpresa) || doEbazar(xml)) continue;
         const [ja]: any = await db.execute('SELECT 1 FROM cte_recebidos WHERE empresa_id = ? AND chave = ? LIMIT 1', [empresaId, c.chave]);
         if (ja.length) continue;
         res.mensagens++;

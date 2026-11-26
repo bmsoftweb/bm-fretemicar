@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.21 — 2026-11-26
+
+- Busca de CT-e (SEFAZ e e-mail): não guarda o CT-e em que aparece a EBAZARCOMBR LTDA (em qualquer parte do XML).
+
 ## 0.1.20 — 2026-11-26
 
 - Lançar CT-e com Financeiro: abre um diálogo para cada CT-e pedir a observação, gravada na 1ª linha de observação
