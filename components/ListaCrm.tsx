@@ -72,6 +72,8 @@ interface Props<T> {
   extraMenu?: { rotulo: string; onClick: () => void }[];
   /** Clique no cabeçalho ordena (padrão). Desligar em listas já ordenadas por si, como árvores */
   ordenavel?: boolean;
+  /** Ordem com que a lista abre (o clique no cabeçalho troca depois) */
+  ordemInicial?: { key: string; dir: 'asc' | 'desc' };
   /** Botão "Novo" da barra de ferramentas */
   onNovo?: () => void;
   rotuloNovo?: string;
@@ -88,9 +90,9 @@ interface Props<T> {
   className?: string;
 }
 
-export function ListaCrm<T>({ id, colunas, linhas: linhasOrigem, chave, ordenavel = true, carregando, vazio, onEditar, acoes, acoesEmMenu, detalhe, expansivel, aberta, onAlternar, rodape, ordemExterna, onOrdenar, extraMenu, onNovo, rotuloNovo = 'Novo', barraExtra, info, buscar = true, onFiltrar, paginar = true, className = 'max-h-[calc(100vh-var(--altura-topo))]' }: Props<T>) {
+export function ListaCrm<T>({ id, colunas, linhas: linhasOrigem, chave, ordenavel = true, ordemInicial, carregando, vazio, onEditar, acoes, acoesEmMenu, detalhe, expansivel, aberta, onAlternar, rodape, ordemExterna, onOrdenar, extraMenu, onNovo, rotuloNovo = 'Novo', barraExtra, info, buscar = true, onFiltrar, paginar = true, className = 'max-h-[calc(100vh-var(--altura-topo))]' }: Props<T>) {
   const [prefs, setPrefs] = useState<Prefs>(PADRAO);
-  const [ordem, setOrdem] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
+  const [ordem, setOrdem] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(ordemInicial ?? null);
   const [sobra, setSobra] = useState(true);
   const [selecionada, setSelecionada] = useState<string | number | null>(null);
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);

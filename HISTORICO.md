@@ -2,6 +2,14 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.23 — 2026-12-02
+
+- CT-e recebidos: a lista abre ordenada por Número; Lançar e Financeiro abrem desmarcados (a tela não usa mais a
+  última escolha de cada transportadora).
+- Ação "Lançar financeiro" nos CT-e lançados sem a conta a pagar: pede a observação e gera só a `DpPPrincipal`
+  (rota `POST /api/recebidos/:id/financeiro`); não grava de novo se a conta já existir.
+- Coluna Ações: a ação que não vale para a linha fica no lugar, em cinza claro e sem clique (`Vazio`).
+
 ## 0.1.22 — 2026-11-26
 
 - Conta a pagar do CT-e: o número do CT-e vai também em `DpPPrincipal.Seu_Numero` (além do `Doc_Num`).

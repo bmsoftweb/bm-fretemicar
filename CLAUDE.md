@@ -7,9 +7,11 @@ ListaCrm/FormCrm). Roda na Vercel (`api/index.ts` + `vercel.json`); local com `n
 
 - A busca só baixa e guarda (situação `N`, "Não lançado"); quem lança é o usuário, em CT-e recebidos: checkboxes
   por linha "Lançar" (padrão marcado → EntradasM) e "Financeiro" (padrão desmarcado → DpPPrincipal) e o botão
-  "Lançar marcados" (só as linhas que a busca da lista mostra). Cada mudança de checkbox grava a escolha da
-  transportadora (`cte_transportadora_marca`, pela raiz do CNPJ = posições 7–14 da chave): os CT-e dela vêm
-  marcados assim (o GET de recebidos traz `marca_lancar`/`marca_financeiro`); sem escolha gravada, o padrão.
+  "Lançar marcados" (só as linhas que a busca da lista mostra). Desde 0.1.23 os dois abrem desmarcados (pedido do
+  cliente): a tela não usa nem grava mais a escolha por transportadora (`cte_transportadora_marca`, rota
+  `/api/recebidos/:id/marca` e `marca_lancar`/`marca_financeiro` do GET continuam no servidor, sem uso).
+  Lançado sem Financeiro (mensagem "Sem financeiro..."): ação "Lançar financeiro" gera só a conta a pagar
+  (`POST /api/recebidos/:id/financeiro`, `lancarFinanceiro` em `lib/lancar.ts`).
 - Leitura pelo botão "Buscar CT-e" (a função para em ~40 s e devolve `pendente`; a tela chama de novo até acabar)
   e também automática de 90 em 90 min, via Vercel Cron (`vercel.json` → `/api/cron/leitura`: duas agendas de 3 em 3 h,
   uma na hora cheia e outra 1h30 depois; cron não tem "a cada 90 min". Não menos que isso: depois de um "nada novo"

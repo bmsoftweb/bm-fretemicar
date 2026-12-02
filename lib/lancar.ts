@@ -71,6 +71,30 @@ async function desfazer(id: number) {
   }
 }
 
+/** Conta a pagar (DpPPrincipal) da entrada `id`: vence hoje + 10 dias; `obs` na 1ª linha de observação (Obs1, 40) */
+async function gravarFinanceiro(c: CTe, cfg: ConfigBMsoft, idFor: number, id: number, obs: string) {
+  const hoje = hojeBR();
+  await apiExec(
+    'INSERT INTO DpPPrincipal (ID_Empresa, ID_Fornecedor, ID_NF, ID_Banco, Seq, Seq_Tot, Doc_Serie, Doc_Num, ' +
+      'Seu_Numero, Valor, Data_Geracao, Vencimento, Status, boleto_recebido, Link_Tp, Link_ID, Obs1) VALUES (:Emp, :For, :ID, ' +
+      `:Banco, 1, 1, :Serie, :Num, :Num, :Valor, ${sqlData(hoje)}, ${sqlData(somarDias(hoje, DIAS_VENCIMENTO))}, 'A', 'N', 'CO', :ID, :Obs)`,
+    { Emp: cfg.empresaId, For: idFor, ID: id, Banco: cfg.bancoId, Serie: c.serie, Num: String(c.numero), Valor: c.vTPrest, Obs: obs.trim().slice(0, 40) },
+  );
+}
+
+/**
+ * Financeiro de um CT-e já lançado sem ele (o usuário esqueceu de marcar Financeiro): só gera a conta a pagar da
+ * entrada que já está no BMsoft. Se a conta já existe, não grava outra.
+ */
+export async function lancarFinanceiro(c: CTe, cfg: ConfigBMsoft, obs = ''): Promise<Resultado> {
+  const ent = (await apiRows('SELECT ID, ID_Fornec FROM EntradasM WHERE Chave_NFe = :C', { C: c.chave }))[0];
+  if (!ent) return r('E', 'Entrada do CT-e não encontrada no BMsoft');
+  const id = Number(ent.ID);
+  if (await apiValue('SELECT ID FROM DpPPrincipal WHERE ID_NF = :ID', { ID: id })) return r('L', '', id);
+  await gravarFinanceiro(c, cfg, Number(ent.ID_Fornec), id, obs);
+  return r('L', '', id);
+}
+
 /**
  * Lança o CT-e. Transportadora fora do cadastro: sem `transportadora` (dados confirmados pelo usuário) devolve 'P';
  * com ela, cadastra em Pessoas e lança. Sem `financeiro`, não gera a conta a pagar (DpPPrincipal); com ele, `obs`
@@ -127,13 +151,7 @@ export async function lancar(c: CTe, xml: Uint8Array, cfg: ConfigBMsoft, transpo
         { ID: id, Serie: nfe.slice(22, 25), Numero: parseInt(nfe.slice(25, 34)) || 0, Chave: nfe },
       );
 
-    if (financeiro)
-      await apiExec(
-        'INSERT INTO DpPPrincipal (ID_Empresa, ID_Fornecedor, ID_NF, ID_Banco, Seq, Seq_Tot, Doc_Serie, Doc_Num, ' +
-          'Seu_Numero, Valor, Data_Geracao, Vencimento, Status, boleto_recebido, Link_Tp, Link_ID, Obs1) VALUES (:Emp, :For, :ID, ' +
-          `:Banco, 1, 1, :Serie, :Num, :Num, :Valor, ${sqlData(hoje)}, ${sqlData(somarDias(hoje, DIAS_VENCIMENTO))}, 'A', 'N', 'CO', :ID, :Obs)`,
-        { Emp: cfg.empresaId, For: idFor, ID: id, Banco: cfg.bancoId, Serie: c.serie, Num: String(c.numero), Valor: c.vTPrest, Obs: obs.trim().slice(0, 40) },
-      );
+    if (financeiro) await gravarFinanceiro(c, cfg, idFor, id, obs);
 
     // XML_Lista: a tela de importação do BMsoft passa a ver o CT-e como já lançado
     if (await apiValue('SELECT ID FROM XML_Lista WHERE Chave = :C', { C: c.chave }))

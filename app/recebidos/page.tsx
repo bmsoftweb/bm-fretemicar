@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Download, FileText, Loader2, RefreshCw, Send, Undo2 } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Ban, Banknote, Download, FileText, Loader2, RefreshCw, Send, Undo2 } from 'lucide-react';
 import { useRefreshDaTela } from '@/components/LayoutApp';
 import { ListaCrm } from '@/components/ListaCrm';
-import { BotaoAcao } from '@/components/MenuAcoes';
+import { BotaoAcao, Vazio } from '@/components/MenuAcoes';
 import { AvisoErro } from '@/components/AvisoErro';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Campo, GradeCampos, INPUT_CLASS } from '@/components/FormCrm';
@@ -25,9 +25,6 @@ interface Recebido {
   situacao: 'L' | 'E' | 'I' | 'D' | 'P' | 'N';
   entrada_id: number | null;
   mensagem: string;
-  /** Última escolha de Lançar/Financeiro da transportadora (null = nunca escolheu: usa o padrão) */
-  marca_lancar: number | null;
-  marca_financeiro: number | null;
 }
 
 type Pessoa = Record<'cnpj' | 'ie' | 'nome' | 'fantasia' | 'lgr' | 'nro' | 'cpl' | 'bairro' | 'cmun' | 'xmun' | 'cep' | 'uf' | 'fone', string>;
@@ -46,7 +43,9 @@ const SELECT = `${INPUT_CLASS} !w-auto`;
 // Situações que ainda podem ser lançadas: não lançado, erro, transportadora a cadastrar
 const PENDENTES = 'NEP';
 interface Marca { lancar: boolean; financeiro: boolean }
-const MARCA_PADRAO: Marca = { lancar: true, financeiro: false };
+const MARCA_PADRAO: Marca = { lancar: false, financeiro: false }; // abre tudo desmarcado
+// Lançado sem a conta a pagar (Financeiro desmarcado na hora): mensagem gravada pelo lancar.ts
+const SEM_FINANCEIRO = 'Sem financeiro';
 
 // Campos da transportadora confirmados antes de cadastrar em Pessoas (tamanhos do BMsoft)
 const CAMPOS_PESSOA: { k: keyof Pessoa; rotulo: string; max: number; span?: 1 | 2 | 3 | 4; digitos?: boolean }[] = [
@@ -81,26 +80,16 @@ export default function RecebidosPage() {
   };
   const [bmapiOn, setBmapiOn] = useState<boolean | null>(null); // null = ainda não checou
   const [capturaAuto, setCapturaAuto] = useState<string | null>(null);
-  // Por CT-e pendente: Lançar = grava a entrada (EntradasM...), padrão marcado; Financeiro = gera também a conta a
-  // pagar (DpPPrincipal), padrão desmarcado. Sem mexer na linha, vale a última escolha da transportadora (gravada
-  // no servidor a cada mudança) ou, sem ela, o padrão.
+  // Por CT-e pendente: Lançar = grava a entrada (EntradasM...); Financeiro = gera também a conta a pagar
+  // (DpPPrincipal). Os dois abrem desmarcados (pedido do cliente; antes vinha a última escolha da transportadora)
   const [marcas, setMarcas] = useState<Record<number, Marca>>({});
-  const daTransportadora = useMemo(
-    () => new Map(linhas.filter((l) => l.marca_lancar != null).map((l) => [l.id, { lancar: !!l.marca_lancar, financeiro: !!l.marca_lancar && !!l.marca_financeiro }])),
-    [linhas],
-  );
   const [filtradas, setFiltradas] = useState<Recebido[]>([]);
   const [confirmarLote, setConfirmarLote] = useState(false);
-  const marca = (id: number): Marca => marcas[id] ?? daTransportadora.get(id) ?? MARCA_PADRAO;
-  const mudar = (id: number, k: keyof Marca, v: boolean) => {
-    const nova = { ...marca(id), [k]: v };
-    setMarcas((m) => ({ ...m, [id]: nova }));
-    pedir(`/api/recebidos/${id}/marca`, 'POST', nova).catch((e: any) => setAviso({ texto: `Não gravou a escolha da transportadora: ${e.message}`, tom: 'erro' }));
-  };
-  // Só as que a busca mostra: o padrão vem marcado, então lançar "tudo" pegaria até o que está fora da tela
+  const marca = (id: number): Marca => marcas[id] ?? MARCA_PADRAO;
+  const mudar = (id: number, k: keyof Marca, v: boolean) => setMarcas((m) => ({ ...m, [id]: { ...marca(id), [k]: v } }));
+  // Só as que a busca mostra: lançar "tudo" não pega o que está fora da tela
   const aLancar = filtradas.filter((l) => PENDENTES.includes(l.situacao) && marca(l.id).lancar);
-  // "Marcar todos" (cabeçalho do Lançar, como em Vencimentos): só os pendentes que a busca mostra. Fica só na tela:
-  // não grava como escolha de cada transportadora (isso continua sendo o clique na linha)
+  // "Marcar todos" (cabeçalho do Lançar, como em Vencimentos): só os pendentes que a busca mostra
   const pendentesVisiveis = filtradas.filter((l) => PENDENTES.includes(l.situacao));
   const todosLancar = pendentesVisiveis.length > 0 && pendentesVisiveis.every((l) => marca(l.id).lancar);
   const marcarTodos = () =>
@@ -177,6 +166,22 @@ export default function RecebidosPage() {
     setLancando(l.id);
     try {
       await lancar(l.id, o);
+    } catch (e: any) {
+      setAviso({ texto: e.message, tom: 'erro' });
+    } finally {
+      setLancando(null);
+    }
+  };
+
+  // Lançado sem Financeiro (o usuário esqueceu de marcar): gera só a conta a pagar, com a observação
+  const lancarFinanceiro = async (l: Recebido) => {
+    const o = await pedirObs(l);
+    if (o === null) return;
+    setLancando(l.id);
+    try {
+      const r = await pedir(`/api/recebidos/${l.id}/financeiro`, 'POST', { obs: o });
+      await carregar();
+      setAviso(r.situacao === 'L' ? { texto: `Conta a pagar gerada para o CT-e ${l.numero}.`, tom: 'sucesso' } : { texto: r.mensagem, tom: 'erro' });
     } catch (e: any) {
       setAviso({ texto: e.message, tom: 'erro' });
     } finally {
@@ -262,6 +267,7 @@ export default function RecebidosPage() {
         className="flex-1"
         id="recebidos"
         chave={(l: Recebido) => l.id}
+        ordemInicial={{ key: 'numero', dir: 'asc' }}
         linhas={linhas}
         carregando={carregando}
         vazio="Nenhum CT-e recebido. Use Buscar CT-e para ler as contas de e-mail e a SEFAZ."
@@ -363,14 +369,22 @@ export default function RecebidosPage() {
           { key: 'remetente', label: 'Remetente', largura: 180 },
           { key: 'arquivo', label: 'Arquivo', largura: 200 },
         ]}
-        // Posições fixas (Lançar | Ignorar ou Des-Ignorar | DACTE | XML): a ação que não vale para a linha vira um
-        // espaço do tamanho do ícone, para cada ícone ficar sempre na mesma coluna, um embaixo do outro
+        // Posições fixas (Lançar ou Lançar financeiro | Ignorar ou Des-Ignorar | DACTE | XML): a ação que não vale
+        // para a linha fica no lugar, desativada em cinza, para cada ícone ficar sempre na mesma coluna
         acoes={(l: Recebido) => {
           const pendente = PENDENTES.includes(l.situacao);
-          const vazio = <span aria-hidden className="w-[22px] h-[22px]" />;
           return (
             <>
-              {pendente ? (
+              {l.situacao === 'L' && l.mensagem.startsWith(SEM_FINANCEIRO) ? (
+                <BotaoAcao
+                  icone={Banknote}
+                  titulo="Lançar financeiro"
+                  descricao="Este CT-e foi lançado sem a conta a pagar: gera só ela agora (pede a observação)"
+                  tom="verde"
+                  carregando={lancando === l.id}
+                  onClick={() => lancarFinanceiro(l)}
+                />
+              ) : pendente ? (
                 <BotaoAcao
                   icone={Send}
                   titulo="Lançar"
@@ -379,12 +393,16 @@ export default function RecebidosPage() {
                   carregando={lancando === l.id}
                   onClick={() => relancar(l)}
                 />
-              ) : vazio}
+              ) : (
+                <Vazio icone={Send} titulo="Lançar" />
+              )}
               {pendente ? (
                 <BotaoAcao icone={Ban} titulo="Ignorar" descricao="Marca este CT-e como Ignorado: ele sai dos pendentes e não é lançado" onClick={() => ignorar(l)} />
               ) : l.situacao === 'I' ? (
                 <BotaoAcao icone={Undo2} titulo="Des-Ignorar" descricao="Volta este CT-e para Não lançado, para poder lançar" onClick={() => ignorar(l, true)} />
-              ) : vazio}
+              ) : (
+                <Vazio icone={Ban} titulo="Ignorar" />
+              )}
               <BotaoAcao icone={FileText} titulo="Ver DACTE" descricao="Abre o DACTE (PDF do CT-e) numa aba nova" onClick={() => verDacte(l)} />
               <BotaoAcao icone={Download} titulo="Baixar XML" descricao="Baixa o XML do CT-e" onClick={() => window.open(`/api/recebidos/${l.id}/xml`, '_blank')} />
             </>

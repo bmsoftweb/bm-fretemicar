@@ -3,7 +3,7 @@ import { decifrar } from './cripto.js';
 import { parseCTe, type PessoaXml } from './cte.js';
 import { lerConta } from './imap.js';
 import { apiRows, bmapiOnline } from './bmapi.js';
-import { lancar, type ConfigBMsoft, type Resultado } from './lancar.js';
+import { lancar, lancarFinanceiro, type ConfigBMsoft, type Resultado } from './lancar.js';
 import { ErroAcesso } from './acesso.js';
 import { certificadoDaEmpresa, nsuAtual, passoSefaz } from './sefaz.js';
 
@@ -218,4 +218,15 @@ export async function relancar(id: number, empresaId: number, transportadora?: P
   await db.execute('UPDATE cte_recebidos SET situacao = ?, entrada_id = ?, mensagem = ? WHERE id = ?', [r.situacao, r.entradaId || null, r.mensagem.slice(0, 250), id]);
   // Pendente: a tela abre a confirmação com os dados do XML
   return r.situacao === 'P' ? { ...r, emit: c.emit } : r;
+}
+
+/** Só a conta a pagar de um CT-e já lançado sem financeiro; ele continua Lançado e perde o aviso "Sem financeiro" */
+export async function lancarSoFinanceiro(id: number, empresaId: number, obs = ''): Promise<Resultado> {
+  const [rows]: any = await db.execute("SELECT xml FROM cte_recebidos WHERE id = ? AND empresa_id = ? AND situacao = 'L'", [id, empresaId]);
+  if (!rows[0]) throw new ErroAcesso(404, 'CT-e lançado não encontrado.');
+  const c = parseCTe(rows[0].xml);
+  if (!c) throw new ErroAcesso(400, 'O XML guardado não é um CT-e.');
+  const r = await lancarFinanceiro(c, await configDa(empresaId), obs);
+  if (r.situacao === 'L') await db.execute("UPDATE cte_recebidos SET mensagem = '' WHERE id = ?", [id]);
+  return r;
 }
