@@ -1,6 +1,6 @@
 import { masterPool as db } from './db.js';
 import { decifrar } from './cripto.js';
-import { parseCTe, type PessoaXml } from './cte.js';
+import { notasDoCTe, parseCTe, type PessoaXml } from './cte.js';
 import { lerConta } from './imap.js';
 import { apiRows, bmapiOnline } from './bmapi.js';
 import { lancar, lancarFinanceiro, type ConfigBMsoft, type Resultado } from './lancar.js';
@@ -96,9 +96,9 @@ export async function lerEmails(empresaId: number, segundos = 40): Promise<Resum
             res.ctes++;
             await db.execute(
               'INSERT INTO cte_recebidos (empresa_id, conta_id, recebido_em, data_emissao, remetente, assunto, arquivo, chave, emitente, valor, ' +
-                "situacao, entrada_id, mensagem, xml) VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, 'N', NULL, ?, ?)",
+                "notas, situacao, entrada_id, mensagem, xml) VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, 'N', NULL, ?, ?)",
               [empresaId, conta.id, c.dhEmi || null, de.slice(0, 120), assunto.slice(0, 200), a.nome.slice(0, 120), c.chave,
-                (c.emit.fantasia || c.emit.nome).slice(0, 60), c.vTPrest, AGUARDANDO, Buffer.from(a.dados)],
+                (c.emit.fantasia || c.emit.nome).slice(0, 60), c.vTPrest, notasDoCTe(c), AGUARDANDO, Buffer.from(a.dados)],
             );
           }
           await db.execute('UPDATE cte_contas_email SET ultimo_uid = ? WHERE id = ?', [uid, conta.id]);
@@ -190,8 +190,8 @@ export async function lerSefaz(empresaId: number, segundos = 40): Promise<Resumo
         res.ctes++;
         await db.execute(
           'INSERT INTO cte_recebidos (empresa_id, conta_id, origem, recebido_em, data_emissao, remetente, assunto, arquivo, chave, emitente, valor, ' +
-            "situacao, entrada_id, mensagem, xml) VALUES (?, NULL, 'sefaz', NOW(), ?, NULL, NULL, NULL, ?, ?, ?, 'N', NULL, ?, ?)",
-          [empresaId, c.dhEmi || null, c.chave, (c.emit.fantasia || c.emit.nome).slice(0, 60), c.vTPrest, AGUARDANDO, Buffer.from(xml)],
+            "notas, situacao, entrada_id, mensagem, xml) VALUES (?, NULL, 'sefaz', NOW(), ?, NULL, NULL, NULL, ?, ?, ?, ?, 'N', NULL, ?, ?)",
+          [empresaId, c.dhEmi || null, c.chave, (c.emit.fantasia || c.emit.nome).slice(0, 60), c.vTPrest, notasDoCTe(c), AGUARDANDO, Buffer.from(xml)],
         );
       }
       if (passo.proximoNsu == null) break;

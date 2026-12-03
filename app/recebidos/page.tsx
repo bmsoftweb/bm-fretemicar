@@ -21,6 +21,8 @@ interface Recebido {
   numero: number;
   emitente: string;
   valor: string;
+  /** Números das NF-e do CT-e, separados por vírgula */
+  notas: string | null;
   origem: 'email' | 'sefaz';
   situacao: 'L' | 'E' | 'I' | 'D' | 'P' | 'N';
   entrada_id: number | null;
@@ -71,9 +73,11 @@ export default function RecebidosPage() {
   const [aviso, setAviso] = useState<{ texto: string; tom: 'erro' | 'alerta' | 'sucesso' } | null>(null);
   const [transp, setTransp] = useState<{ id: number; p: Pessoa; obs: string } | null>(null);
   // Observação da conta a pagar (DpPPrincipal.Obs1), pedida para cada CT-e com Financeiro na hora de lançar.
+  // Abre preenchida com os números das notas do CT-e (cte_recebidos.notas); o usuário pode completar ou trocar.
   // `fim` devolve o texto (ou null = Cancelar) para quem chamou pedirObs
   const [obs, setObs] = useState<{ l: Recebido; texto: string; posicao: string; fim: (t: string | null) => void } | null>(null);
-  const pedirObs = (l: Recebido, posicao = '') => new Promise<string | null>((fim) => setObs({ l, texto: '', posicao, fim }));
+  const pedirObs = (l: Recebido, posicao = '') =>
+    new Promise<string | null>((fim) => setObs({ l, texto: (l.notas ?? '').slice(0, 40), posicao, fim }));
   const fecharObs = (t: string | null) => {
     obs?.fim(t);
     setObs(null);
@@ -359,6 +363,7 @@ export default function RecebidosPage() {
           { key: 'numero', label: 'Número', alinhar: 'numero', largura: 80, render: (l: Recebido) => String(l.numero) },
           { key: 'emitente', label: 'Transportadora', largura: 200 },
           { key: 'valor', label: 'Valor', alinhar: 'numero', largura: 100, render: (l: Recebido) => formatNumber(l.valor) },
+          { key: 'notas', label: 'Notas', largura: 140 },
           {
             key: 'situacao', label: 'Situação', alinhar: 'centro', largura: 110,
             render: (l: Recebido) => <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${SITUACOES[l.situacao]?.cor}`}>{SITUACOES[l.situacao]?.nome ?? l.situacao}</span>,
@@ -424,7 +429,7 @@ export default function RecebidosPage() {
       {obs && (
         <ConfirmDialog
           titulo={`Observação da conta a pagar${obs.posicao ? ` (${obs.posicao})` : ''}`}
-          mensagem={`CT-e ${obs.l.numero}, ${obs.l.emitente}, R$ ${formatNumber(obs.l.valor)}. Vai na 1ª linha de observação da conta a pagar.`}
+          mensagem={`CT-e ${obs.l.numero}, ${obs.l.emitente}, R$ ${formatNumber(obs.l.valor)}. Vai na 1ª linha de observação da conta a pagar (já vem com o número das notas).`}
           confirmar="Lançar"
           tom="normal"
           onConfirmar={() => fecharObs(obs.texto)}

@@ -96,5 +96,11 @@ export function parseCTe(bytes: Uint8Array): CTe | null {
   };
 }
 
+/** Números das NF-e transportadas (nNF, posições 26 a 34 da chave), sem zeros à esquerda, separados por vírgula; cabe em 200 */
+export function notasDoCTe(c: CTe): string {
+  const s = [...new Set(c.nfes.map((k) => String(Number(k.slice(25, 34)))))].join(', ');
+  return s.length <= 200 ? s : s.slice(0, s.lastIndexOf(',', 200)); // não corta número no meio
+}
+
 /** CFOP de entrada pela UF de início da prestação: na UF da empresa 1.353, fora 2.353 */
 export const cfopEntrada = (ufIni: string, ufEmpresa: string) => (ufIni.toUpperCase() === ufEmpresa.toUpperCase() ? '1.353' : '2.353');

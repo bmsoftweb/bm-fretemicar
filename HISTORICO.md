@@ -2,6 +2,13 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.24 — 2026-12-03
+
+- Campo `cte_recebidos.notas` (`sql/009_notas.sql`): números das NF-e do CT-e, separados por vírgula, tirados das
+  chaves (nNF, posições 26 a 34) e gravados na captura (SEFAZ e e-mail); coluna "Notas" na lista de recebidos.
+  Os CT-e já guardados foram preenchidos a partir do XML.
+- A observação da conta a pagar (`DpPPrincipal.Obs1`) já abre preenchida com as notas; o usuário pode completar ou trocar.
+
 ## 0.1.23 — 2026-12-02
 
 - CT-e recebidos: a lista abre ordenada por Número; Lançar e Financeiro abrem desmarcados (a tela não usa mais a

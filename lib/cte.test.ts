@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parseCTe, cfopEntrada } from './cte.js';
+import { parseCTe, cfopEntrada, notasDoCTe, type CTe } from './cte.js';
 import { somarDias } from './hora.js';
 
 // Mesmos XMLs reais dos testes do app Delphi (..\tests). Ficam fora do repositório (dados de clientes):
@@ -25,6 +25,14 @@ test('CT-e CST 90, tomador = destinatário, 1 NF-e', semXml, () => {
   assert.deepEqual([c.emit.cmun, c.emit.uf, c.emit.nro], ['4208500', 'SC', '149']);
   assert.deepEqual(c.nfes, ['42261090810706002589550010001428471894445941']);
   assert.equal(c.ufIni, 'SC');
+});
+
+test('Números das notas a partir das chaves', () => {
+  const c = { nfes: ['42261090810706002589550010001428471894445941', '42261090810706002589550010000000051894445941'] } as CTe;
+  assert.equal(notasDoCTe(c), '142847, 5');
+  c.nfes = Array.from({ length: 30 }, (_, i) => `4226109081070600258955001${String(100000000 + i)}1894445941`);
+  const n = notasDoCTe(c);
+  assert.ok(n.length <= 200 && n.endsWith('100000017') && !n.endsWith(','));
 });
 
 test('CT-e CST 00 com ICMS (o CST 000 do IBSCBS não confunde)', semXml, () => {
