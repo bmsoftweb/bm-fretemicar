@@ -58,6 +58,6 @@ ListaCrm/FormCrm). Roda na Vercel (`api/index.ts` + `vercel.json`); local com `n
   `sql/008_transportadora_marca.sql` (última escolha de Lançar/Financeiro por transportadora) e `sql/009_notas.sql`
   (`cte_recebidos.notas`: números das NF-e do CT-e, separados por vírgula, gravados na captura pelos dois caminhos
   com `notasDoCTe` de `lib/cte.ts`; coluna "Notas" na lista); eu crio/altero no banco. O destinatário não tem coluna:
-  o GET da lista lê do XML (`ExtractValue`); a observação do financeiro (Obs1, 40) abre com notas + 25 letras dele.
+  o GET da lista lê do XML (`ExtractValue`); a observação do financeiro (Obs1, 40) abre no padrão do cliente: `<25 letras dele> NF: <notas>`.
 - Testes: `npm test` (parser do CT-e com os XMLs de `../tests`; resposta da SEFAZ com fixture sintética, sem
   dado real de cliente — o repositório é público).

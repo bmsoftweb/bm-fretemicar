@@ -75,13 +75,12 @@ export default function RecebidosPage() {
   const [aviso, setAviso] = useState<{ texto: string; tom: 'erro' | 'alerta' | 'sucesso' } | null>(null);
   const [transp, setTransp] = useState<{ id: number; p: Pessoa; obs: string } | null>(null);
   // Observação da conta a pagar (DpPPrincipal.Obs1), pedida para cada CT-e com Financeiro na hora de lançar.
-  // Abre preenchida com os números das notas do CT-e (cte_recebidos.notas) e os 25 primeiros caracteres do
-  // destinatário; o usuário pode completar ou trocar. `fim` devolve o texto (ou null = Cancelar) para quem chamou pedirObs
+  // Abre preenchida no padrão do cliente: "<25 primeiros caracteres do destinatário> NF: <notas>" (cte_recebidos.notas);
+  // o usuário pode completar ou trocar. `fim` devolve o texto (ou null = Cancelar) para quem chamou pedirObs
   const [obs, setObs] = useState<{ l: Recebido; texto: string; posicao: string; fim: (t: string | null) => void } | null>(null);
-  const pedirObs = (l: Recebido, posicao = '') =>
-    new Promise<string | null>((fim) =>
-      setObs({ l, texto: `${l.notas ?? ''} ${(l.destinatario ?? '').slice(0, 25)}`.trim().slice(0, 40), posicao, fim }),
-    );
+  const obsPadrao = (l: Recebido) =>
+    [(l.destinatario ?? '').slice(0, 25).trim(), l.notas ? `NF: ${l.notas}` : ''].filter(Boolean).join(' ').slice(0, 40);
+  const pedirObs = (l: Recebido, posicao = '') => new Promise<string | null>((fim) => setObs({ l, texto: obsPadrao(l), posicao, fim }));
   const fecharObs = (t: string | null) => {
     obs?.fim(t);
     setObs(null);
@@ -434,7 +433,7 @@ export default function RecebidosPage() {
       {obs && (
         <ConfirmDialog
           titulo={`Observação da conta a pagar${obs.posicao ? ` (${obs.posicao})` : ''}`}
-          mensagem={`CT-e ${obs.l.numero}, ${obs.l.emitente}, R$ ${formatNumber(obs.l.valor)}. Vai na 1ª linha de observação da conta a pagar (já vem com o número das notas e o destinatário).`}
+          mensagem={`CT-e ${obs.l.numero}, ${obs.l.emitente}, R$ ${formatNumber(obs.l.valor)}. Vai na 1ª linha de observação da conta a pagar (já vem com o destinatário e o número das notas).`}
           confirmar="Lançar"
           tom="normal"
           onConfirmar={() => fecharObs(obs.texto)}

@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.26 — 2026-12-03
+
+- Observação da conta a pagar (`DpPPrincipal.Obs1`) no padrão do cliente: `<destinatário, 25 caracteres> NF: <notas>`.
+
 ## 0.1.25 — 2026-12-03
 
 - A observação da conta a pagar (`DpPPrincipal.Obs1`) abre com as notas e os 25 primeiros caracteres do
