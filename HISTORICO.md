@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.25 — 2026-12-03
+
+- A observação da conta a pagar (`DpPPrincipal.Obs1`) abre com as notas e os 25 primeiros caracteres do
+  destinatário do CT-e; coluna "Destinatário" na lista de recebidos (lida do XML guardado, sem coluna nova).
+
 ## 0.1.24 — 2026-12-03
 
 - Campo `cte_recebidos.notas` (`sql/009_notas.sql`): números das NF-e do CT-e, separados por vírgula, tirados das
